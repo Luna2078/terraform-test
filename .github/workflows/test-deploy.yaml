@@ -1,0 +1,81 @@
+name: App - Build and Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy-development:
+        type: boolean
+        description: "Deploy to Development"
+        default: false
+      deploy-production:
+        type: boolean
+        description: "Deploy to Production"
+        default: false
+
+jobs:
+  # Simula o prepare-matrix do triplait/common
+  build-vars:
+    name: Build Environment Variables
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - environment: Development
+            enabled: ${{ inputs.deploy-development || false }}
+          - environment: Production
+            enabled: ${{ inputs.deploy-production || false }}
+    if: ${{ matrix.enabled }}
+    steps:
+      - name: Export Environment Variables (Development)
+        if: ${{ matrix.environment == 'Development' }}
+        run: |
+          echo 'APP_URL="https://portal-dev.example.com"' >> .env
+          echo 'APP_SECRET="${{ secrets.APP_SECRET_DEV }}"' >> .env
+          echo 'API_URL="https://api-dev.example.com"' >> .env
+
+      - name: Export Environment Variables (Production)
+        if: ${{ matrix.environment == 'Production' }}
+        run: |
+          echo 'APP_URL="https://portal.example.com"' >> .env
+          echo 'APP_SECRET="${{ secrets.APP_SECRET_PRD }}"' >> .env
+          echo 'API_URL="https://api.example.com"' >> .env
+
+      - name: Show generated .env
+        run: |
+          echo "=== Environment: ${{ matrix.environment }} ==="
+          echo "--- .env content (secrets ficam mascarados pelo GitHub) ---"
+          cat .env
+
+      - name: Upload .env File as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts-${{ matrix.environment }}
+          path: .env
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy to ${{ matrix.environment }}
+    needs: build-vars
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - environment: Development
+            enabled: ${{ inputs.deploy-development || false }}
+          - environment: Production
+            enabled: ${{ inputs.deploy-production || false }}
+    environment: ${{ matrix.environment }}
+    if: ${{ matrix.enabled }}
+    steps:
+      - name: Download .env artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-artifacts-${{ matrix.environment }}
+
+      - name: Validate .env was received
+        run: |
+          echo "=== Deploy to ${{ matrix.environment }} ==="
+          echo "--- .env recebido do build ---"
+          cat .env
+          echo ""
+          echo "Aqui entraria o deploy real (docker build, push, etc)"
