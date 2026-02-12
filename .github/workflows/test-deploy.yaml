@@ -17,6 +17,7 @@ jobs:
     name: Build Env Vars (Development)
     if: ${{ inputs.deploy-development }}
     runs-on: ubuntu-latest
+    environment: Development
     steps:
       - name: Export Environment Variables
         run: |
@@ -40,6 +41,7 @@ jobs:
     name: Build Env Vars (Production)
     if: ${{ inputs.deploy-production }}
     runs-on: ubuntu-latest
+    environment: Production
     steps:
       - name: Export Environment Variables
         run: |
